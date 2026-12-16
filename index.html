@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1b1b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Palette">
+<title>Color Palette</title>
+<style>
+:root {
+  --bg: #121212; --panel: #1b1b1b; --panel2: #242424; --line: #2d2d2d;
+  --text: #e4e4e4; --dim: #9b9b9b; --faint: #6e6e6e;
+  --sel: #556B2F; --sel-line: #6f8c3e; --btn: #2a2a2a; --btn-h: #343434; --btn-line: #3a3a3a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+header { display: flex; align-items: center; gap: 10px; padding: 9px 16px; background: var(--panel);
+  border-bottom: 1px solid var(--line); }
+header h1 { margin: 0 6px 0 0; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+#srcName { flex: 1; min-width: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button { font: inherit; color: var(--text); background: var(--btn); border: 1px solid var(--btn-line);
+  border-radius: 4px; padding: 5px 11px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--btn-h); }
+button:disabled { opacity: .4; cursor: default; }
+button.on, button.on:hover { background: var(--sel); border-color: var(--sel-line); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button + button { border-left: 0; }
+.seg button:first-child { border-radius: 4px 0 0 4px; }
+.seg button:last-child { border-radius: 0 4px 4px 0; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; min-height: 0; }
+#viewer { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 18px; overflow: hidden; }
+#view { display: none; max-width: 100%; max-height: 100%; box-shadow: 0 0 0 1px var(--line); }
+#empty { width: min(560px, 90%); padding: 48px 28px; text-align: center; color: var(--dim);
+  border: 1.5px dashed #3a3a3a; border-radius: 8px; }
+#empty b { color: var(--text); font-weight: 600; }
+#empty p { margin: 8px 0; }
+body.drag #stage { outline: 2px dashed var(--sel-line); outline-offset: -10px; }
+.viewbar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+.viewbar label { color: var(--dim); }
+.viewbar input[type=range] { width: 160px; }
+.viewbar .stats { margin-left: auto; color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+section { padding: 14px 16px 16px; border-bottom: 1px solid var(--line); }
+h2 { margin: 0 0 10px; font-size: 11px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .08em;
+  display: flex; align-items: center; gap: 8px; }
+h2 .sp { flex: 1; }
+h2 button { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; padding: 3px 8px; color: var(--dim); }
+#pie { display: block; width: 230px; height: 230px; margin: 2px auto 6px; }
+#pie:empty { display: none; }
+#pie path { stroke: var(--panel); stroke-width: 0.6; transition: opacity .12s; }
+#pie.hl path:not(.hl) { opacity: .25; }
+#pie text { font-size: 11px; font-weight: 600; pointer-events: none; }
+#ratio { text-align: center; color: var(--dim); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+.row { display: grid; grid-template-columns: 46px 54px 1fr auto; align-items: center; gap: 10px;
+  padding: 5px 6px; border-radius: 5px; }
+.row.hl { background: var(--panel2); }
+.sw { width: 46px; height: 32px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); cursor: pointer; }
+.share { font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.role { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; line-height: 1.1; }
+.hex { font: 600 14px ui-monospace, Consolas, monospace; letter-spacing: .02em; }
+.copy { padding: 4px 6px; line-height: 0; color: var(--dim); }
+.copy svg { width: 15px; height: 15px; }
+#summary { margin-top: 10px; color: var(--faint); font-size: 12px; }
+.none { color: var(--faint); padding: 18px 0; text-align: center; }
+.ctl { display: grid; grid-template-columns: 112px 1fr 58px; align-items: center; gap: 10px; margin: 7px 0; }
+.ctl span { color: var(--dim); }
+.hint { color: var(--faint); font-size: 11.5px; margin: -3px 0 6px 122px; }
+input[type=range] { width: 100%; accent-color: #7c9b48; }
+input[type=number] { width: 58px; padding: 3px 4px; font: inherit; font-variant-numeric: tabular-nums; color: var(--text);
+  background: #141414; border: 1px solid var(--btn-line); border-radius: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 7px 14px; border-radius: 4px;
+  background: #2f2f2f; box-shadow: 0 4px 16px rgba(0,0,0,.4); opacity: 0; transition: opacity .18s; pointer-events: none; }
+#toast.show { opacity: 1; }
+html { -webkit-text-size-adjust: 100%; }
+button, .sw, .row { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; }
+#view { width: auto; height: auto; }
+/* invisible editable layer over the image area: on a phone a long press offers "Paste" only on an editable element */
+#pasteZone { position: absolute; inset: 0; z-index: 2; outline: none; overflow: hidden; cursor: default;
+  color: transparent; caret-color: transparent; -webkit-user-select: text; user-select: text; }
+#pasteZone * { display: none !important; }
+.touch { display: none; }
+@media (pointer: coarse) { .desk { display: none; } .touch { display: inline; } }
+@media (max-width: 920px) {
+  html, body { height: auto; }
+  body { display: block; padding-bottom: env(safe-area-inset-bottom); }
+  header { position: sticky; top: 0; z-index: 5; flex-wrap: wrap; gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left)); }
+  header h1 { flex: 1; }
+  #srcName { flex-basis: 100%; order: 9; font-size: 12px; }
+  main { display: block; }
+  #stage { min-height: 38vh; padding: 10px; }
+  #view { max-height: 62vh; }
+  #empty { padding: 34px 18px; }
+  .viewbar { flex-wrap: wrap; padding: 8px 12px; gap: 10px; }
+  .viewbar input[type=range] { flex: 1; width: auto; min-width: 120px; }
+  .viewbar .stats { flex-basis: 100%; margin-left: 0; white-space: normal; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  section { padding: 14px calc(12px + env(safe-area-inset-right)) 16px calc(12px + env(safe-area-inset-left)); }
+  button { padding: 8px 13px; }
+  .copy { padding: 9px 10px; }
+  .ctl { grid-template-columns: 1fr 74px; row-gap: 4px; margin: 10px 0 2px; }
+  .ctl span { grid-column: 1 / -1; color: var(--text); }
+  .hint { margin: 0 0 8px; }
+  input[type=number] { width: 74px; font-size: 16px; padding: 6px; }   /* 16px: iOS does not zoom in on focus */
+  #pie { width: 210px; height: 210px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Color Palette</h1>
+  <button id="openBtn">Open image…</button>
+  <button id="pasteBtn" hidden>Paste</button>
+  <input id="file" type="file" accept="image/*" hidden>
+  <span id="srcName">No image</span>
+</header>
+<main>
+  <div id="viewer">
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <div id="empty">
+        <p class="desk"><b>Drop an image here</b>, paste one with <b>Ctrl+V</b>, or use <b>Open image…</b></p>
+        <p class="touch"><b>Long-press here and choose Paste</b>, or tap <b>Open image…</b> for your photos</p>
+        <p>A screenshot, a render or a film frame. Everything runs locally in the browser; nothing is uploaded.</p>
+      </div>
+      <div id="pasteZone" contenteditable="true" inputmode="none" spellcheck="false" autocorrect="off"
+           autocapitalize="off" aria-label="Paste an image here"></div>
+    </div>
+    <div class="viewbar">
+      <span class="seg"><button id="mOrig" class="on">Original</button><button id="mOver">Overlay</button></span>
+      <label for="mix">Mix</label><input id="mix" type="range" min="0" max="1" step="0.01" value="1">
+      <span class="stats" id="stats"></span>
+    </div>
+  </div>
+  <aside>
+    <section>
+      <h2>Grouping<span class="sp"></span><button id="reset">Default</button></h2>
+      <div id="ctls"></div>
+    </section>
+    <section>
+      <h2>Palette<span class="sp"></span><button id="copyAll" disabled>Copy all</button></h2>
+      <svg id="pie" viewBox="0 0 230 230"></svg>
+      <div id="ratio"></div>
+      <div id="rows"><div class="none">No analysis yet</div></div>
+      <div id="summary"></div>
+    </section>
+    <section>
+      <h2>Export</h2>
+      <div class="actions">
+        <button id="savePng" disabled>Report PNG</button>
+        <button id="saveJson" disabled>Palette JSON</button>
+      </div>
+    </section>
+  </aside>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// =====================================================================================================
+// Colour palette analysis: a port of analyse_pixels in Z_ColorPalette/Content/Python/colorpalette_tool.py.
+// Keep the constants and the steps in step with the Python tool (same clustering space, salience, merge,
+// MinShare dissolve, final assignment and peak swatch colours).
+// =====================================================================================================
+const K = {
+  MAX_GROUPS: 16,
+  SAT_L_FLOOR: 0.12, DARK_FADE: [0.12, 0.30], ACCENT_MIN: 0.1, ACCENT_HUE_TWIN: 60.0, ACCENT_DISTANCE: 1.5,
+  SAT_KNEE: 0.1, SAT_SCALE: 0.75, HUE_SPLIT: 15.0, HUE_MIN_T: 0.35, HUE_PROTECT_RATIO: 0.35,
+  SEED_FACTOR: 0.5, SEED_MIN_SHARE: 0.003,
+  POP_PCT: 0.90, POP_REF_FLOOR: 0.02, POP_RATIO: [1.3, 2.5], POP_GATE_FRAC: 0.6, GATE_ENC: 4.0,
+  POP_FAMILY: 45.0, POP_FAMILY_MIN_C: 0.02, POP_FAMILY_FLOOR: 0.01, POP_RATIO_FAMILY: [1.4, 2.2],
+  POP_HUE_MIN: 0.15, POP_T: [0.35, 0.55], POP_GATE: 0.3, POP_BOOST: 3.0, POP_SEED: 0.3, POP_SEED_RARE: 0.05,
+  POP_KEEP: 0.3, POP_KEEP_MIN: 0.0002,
+  PEAK_BIN: [0.03, 0.015, 0.015], PEAK_MAX_DARKER: 0.12, PEAK_VIVID_POW: 1.0,
+};
+const ROLE_NAMES = ['Dominant', 'Secondary', 'Accent'];
+const DEFAULTS = { merge: 0.25, wl: 0.5, min_share: 1.0, lo: 0.0, hi: 1.0, width: 320 };
+
+// Python's round(): half to even
+function pyRound(x) {
+  const r = Math.round(x);
+  return (Math.abs(x % 1) === 0.5 && r % 2 !== 0) ? r - 1 : r;
+}
+const pmod = (x, m) => ((x % m) + m) % m;
+const DEG = 180 / Math.PI;
+
+const LIN = new Float64Array(256);
+for (let c = 0; c < 256; c++) LIN[c] = c <= 10 ? (c / 255) / 12.92 : Math.pow(((c / 255) + 0.055) / 1.055, 2.4);
+
+function linToOklab(r, g, b) {
+  let l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+  let m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+  let s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+  l = Math.pow(Math.max(l, 0), 1 / 3); m = Math.pow(Math.max(m, 0), 1 / 3); s = Math.pow(Math.max(s, 0), 1 / 3);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+          1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+          0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function oklabToLin(L, a, b) {
+  const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+  const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+  const s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
+  const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const bb = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+  return [r, g, bb].map(v => Math.min(1, Math.max(0, v)));
+}
+function linToSrgb8(v) {
+  v = Math.min(1, Math.max(0, v));
+  const e = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  return pyRound(e * 255);
+}
+const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+const hexcol = lin => '#' + lin.map(c => hex2(linToSrgb8(c))).join('');
+
+// clustering space (see _feat in the Python tool)
+function feat(L, a, b, wl) {
+  const C = Math.hypot(a, b);
+  if (C < 1e-6) return [0, 0, L * wl * 1.5];
+  const fade = Math.min(1, Math.max(0, (L - K.DARK_FADE[0]) / (K.DARK_FADE[1] - K.DARK_FADE[0])));
+  const S = C * fade / Math.max(L, K.SAT_L_FLOOR);
+  const t = S / (S + K.SAT_KNEE);
+  return [a / C * K.SAT_SCALE * t, b / C * K.SAT_SCALE * t, L * wl * (1.5 - t)];
+}
+function hueDiff(f, g) {
+  const tf = Math.hypot(f[0], f[1]) / K.SAT_SCALE, tg = Math.hypot(g[0], g[1]) / K.SAT_SCALE;
+  if (tf < K.HUE_MIN_T || tg < K.HUE_MIN_T) return 999.0;
+  const dh = Math.abs((Math.atan2(f[1], f[0]) - Math.atan2(g[1], g[0])) * DEG) % 360;
+  return Math.min(dh, 360 - dh);
+}
+const sameHue = (f, g) => { const d = hueDiff(f, g); return d <= K.HUE_SPLIT || d === 999.0; };
+const d2 = (f, g) => (f[0] - g[0]) ** 2 + (f[1] - g[1]) ** 2 + (f[2] - g[2]) ** 2;
+function q8(lab) {
+  const lin = oklabToLin(lab[0], lab[1], lab[2]);
+  return linToOklab(LIN[linToSrgb8(lin[0])], LIN[linToSrgb8(lin[1])], LIN[linToSrgb8(lin[2])]);
+}
+
+// accumulator: [n, sumL, sumA, sumB, sumC, sumC2, sumC*L, sum(C*L)^2, sum(C*L)^3]
+const ACC_N = 9;
+const newAcc = () => [0, 0, 0, 0, 0, 0, 0, 0, 0];
+function accAdd(t, c) { for (let i = 0; i < ACC_N; i++) t[i] += c[i]; }
+function accLab(t) { const n = t[0] || 1; return [t[1] / n, t[2] / n, t[3] / n]; }
+
+// nearest centre that admits a colour of vividness v (C*L); none admits it: the nearest of all
+function nearest(f, v, feats, gates, sal, sals) {
+  let bi = 0, bd = null, ai = 0, ad = null;
+  for (let i = 0; i < feats.length; i++) {
+    let d = d2(f, feats[i]);
+    if (ad === null || d < ad) { ad = d; ai = i; }
+    if (gates && gates.length && v < gates[i]) continue;
+    if (sals && sals.length && sal > sals[i]) d *= (1 + K.POP_BOOST * (sal - sals[i])) ** 2;
+    if (bd === null || d < bd) { bd = d; bi = i; }
+  }
+  return bd !== null ? bi : ai;
+}
+
+function peakColours(uniq, groupOf, count, vivid) {
+  const hist = Array.from({ length: count }, () => new Map());
+  for (let u = 0; u < uniq.length; u++) {
+    const [, n, L, A, B] = uniq[u];
+    const g = groupOf[u], h = hist[g];
+    let w = n;
+    if (vivid && vivid[g]) w = n * Math.pow(Math.hypot(A, B) * L * 100.0, K.PEAK_VIVID_POW);
+    const kx = pyRound(L / K.PEAK_BIN[0]), ky = pyRound(A / K.PEAK_BIN[1]), kz = pyRound(B / K.PEAK_BIN[2]);
+    const key = kx + ',' + ky + ',' + kz;
+    let e = h.get(key);
+    if (!e) { e = [0, 0, 0, 0, kx, ky, kz]; h.set(key, e); }
+    e[0] += w; e[1] += w * L; e[2] += w * A; e[3] += w * B;
+  }
+  const out = [];
+  for (const h of hist) {
+    let best = -1, bk = null;
+    for (const e of h.values()) {
+      let sm = 0;
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+        const o = h.get((e[4] + x) + ',' + (e[5] + y) + ',' + (e[6] + z));
+        if (o) sm += o[0];
+      }
+      if (sm > best) { best = sm; bk = e; }
+    }
+    if (!bk) { out.push(null); continue; }
+    const acc = [0, 0, 0, 0];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+      const o = h.get((bk[4] + x) + ',' + (bk[5] + y) + ',' + (bk[6] + z));
+      if (o) for (let i = 0; i < 4; i++) acc[i] += o[i];
+    }
+    out.push([acc[1] / acc[0], acc[2] / acc[0], acc[3] / acc[0]]);
+  }
+  return out;
+}
+
+// rgb: Uint8Array of r,g,b triplets (display sRGB). s: settings (see DEFAULTS).
+function analysePixels(rgb, s) {
+  const wl = s.wl, R = Math.max(0.02, s.merge), R2 = R * R, q = R / 3;
+
+  const counts = new Map();
+  for (let i = 0; i < rgb.length; i += 3) {
+    const key = (rgb[i] << 16) | (rgb[i + 1] << 8) | rgb[i + 2];
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+
+  // ---- unique colours (OKLab) within the shadow / highlight cuts
+  let excluded = 0;
+  const labs = [];
+  for (const [key, n] of counts) {
+    const lab = linToOklab(LIN[key >> 16], LIN[(key >> 8) & 255], LIN[key & 255]);
+    if (lab[0] < s.lo || lab[0] > s.hi) { excluded += n; continue; }
+    labs.push([n, lab[0], lab[1], lab[2]]);
+  }
+  let total = 0;
+  for (const e of labs) total += e[0];
+  if (!total) return { groups: [], total: 0, excluded };
+
+  // ---- salience reference: C*L percentile and the dominant hue
+  const cls = labs.map(([n, L, A, B]) => [Math.hypot(A, B) * L, n]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  let accN = 0, ref = cls[cls.length - 1][0];
+  for (const [v, n] of cls) { accN += n; if (accN >= total * K.POP_PCT) { ref = v; break; } }
+  ref = Math.max(ref, K.POP_REF_FLOOR);
+  let sa = 0, sb = 0, sc = 0;
+  for (const [n, , A] of labs) sa += n * A;
+  for (const [n, , , B] of labs) sb += n * B;
+  for (const [n, , A, B] of labs) sc += n * Math.hypot(A, B);
+  const domLen = Math.hypot(sa, sb);
+  const dom = domLen > 1e-9 ? [sa / domLen, sb / domLen] : [1, 0];
+  const domStrength = sc > 1e-9 ? domLen / sc : 0;
+  const huePx = [];
+  for (const [n, L, A, B] of labs) {
+    const C = Math.hypot(A, B);
+    if (C > K.POP_FAMILY_MIN_C) huePx.push([pmod(Math.atan2(B, A) * DEG, 360), C * L, n]);
+  }
+  const famRef = [];
+  for (let hb = 0; hb < 36; hb++) {
+    const h0 = hb * 10 + 5;
+    const vs = [];
+    let fn = 0;
+    for (const [h, v, n] of huePx) {
+      const dd = Math.abs(h - h0);
+      if (Math.min(dd, 360 - dd) <= K.POP_FAMILY) { vs.push([v, n]); fn += n; }
+    }
+    vs.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    let fr = ref, a = 0;
+    for (const [v, n] of vs) { a += n; if (a >= fn * K.POP_PCT) { fr = v; break; } }
+    famRef.push(Math.max(fr, K.POP_FAMILY_FLOOR));
+  }
+
+  function salLab(L, A, B, v) {
+    const C = Math.hypot(A, B);
+    if (C < 1e-6) return 0;
+    const f = feat(L, A, B, 0);
+    const readable = (Math.hypot(f[0], f[1]) / K.SAT_SCALE - K.POP_T[0]) / (K.POP_T[1] - K.POP_T[0]);
+    if (readable <= 0) return 0;
+    let iso = (1 - (A * dom[0] + B * dom[1]) / C) * 0.5;
+    iso = 1 - domStrength * (1 - iso);
+    let pop = (v / ref - K.POP_RATIO[0]) / (K.POP_RATIO[1] - K.POP_RATIO[0]);
+    const fr = famRef[Math.floor(pmod(Math.atan2(B, A) * DEG, 360) / 10) % 36];
+    pop = Math.max(pop, iso * (v / fr - K.POP_RATIO_FAMILY[0]) / (K.POP_RATIO_FAMILY[1] - K.POP_RATIO_FAMILY[0]));
+    if (pop <= 0) return 0;
+    const s_ = Math.min(1, pop) * Math.min(1, readable) * (K.POP_HUE_MIN + (1 - K.POP_HUE_MIN) * iso);
+    return s_ >= K.POP_GATE ? s_ : 0;
+  }
+  function salience(t) {
+    if (!t[0] || t[7] <= 0) return 0;
+    const l = accLab(t);
+    return salLab(l[0], l[1], l[2], t[8] / t[7]);
+  }
+
+  // ---- unique colours -> small cells of the clustering space (salient colours get cells of their own)
+  const cells = new Map();
+  const uniq = [];                              // [cell, n, L, A, B]
+  for (const [n, L, A, B] of labs) {
+    const f = feat(L, A, B, wl);
+    const C = Math.hypot(A, B);
+    const ck = pyRound(f[0] / q) + ',' + pyRound(f[1] / q) + ',' + pyRound(f[2] / q) + ',' + (salLab(L, A, B, C * L) > 0 ? 1 : 0);
+    let c = cells.get(ck);
+    if (!c) { c = newAcc(); cells.set(ck, c); }
+    uniq.push([c, n, L, A, B]);
+    const v = C * L;
+    c[0] += n; c[1] += n * L; c[2] += n * A; c[3] += n * B; c[4] += n * C; c[5] += n * C * C; c[6] += n * v;
+    c[7] += n * v * v; c[8] += n * v * v * v;
+  }
+  const cl = [...cells.values()].sort((x, y) => y[0] - x[0]);
+  const cf = cl.map(c => { const l = accLab(c); return feat(l[0], l[1], l[2], wl); });
+
+  function boost2(ni, si, nj, sj) {
+    const extra = ni < nj ? (si - sj) : (sj - si);
+    return extra > 0 ? (1 + K.POP_BOOST * extra) ** 2 : 1;
+  }
+  function gateOf(t) {
+    if (salience(t) <= 0) return 0;
+    const g = pyRound(Math.min(1, K.POP_GATE_FRAC * t[8] / t[7] * K.GATE_ENC) * 255);
+    return g / 255 / K.GATE_ENC;
+  }
+  const cs = cl.map(salience);
+  function assign(feats, gates, sals) {
+    const accs = feats.map(newAcc);
+    for (let k = 0; k < cl.length; k++) accAdd(accs[nearest(cf[k], cl[k][6] / cl[k][0], feats, gates, cs[k], sals)], cl[k]);
+    return accs.filter(a => a[0]);
+  }
+  const featsOf = accs => accs.map(a => { const l = accLab(a); return feat(l[0], l[1], l[2], wl); });
+  const reassign = accs => assign(featsOf(accs), accs.map(gateOf), accs.map(salience));
+
+  // ---- 1. leader pass
+  let groups = [];
+  {
+    const gf = [], gs = [];
+    const S2 = (R * K.SEED_FACTOR) ** 2;
+    const seedMin = total * K.SEED_MIN_SHARE;
+    const far2Seed = (K.ACCENT_DISTANCE * R) ** 2;
+    for (let k = 0; k < cl.length; k++) {
+      const c = cl[k], f = cf[k], sal = cs[k];
+      let bi = -1, bd = null;
+      for (let i = 0; i < gf.length; i++) {
+        const d = d2(f, gf[i]) * boost2(c[0], sal, groups[i][0], gs[i]);
+        if (bd === null || d < bd) { bd = d; bi = i; }
+      }
+      const rare = c[0] < seedMin && !(sal >= K.POP_SEED && c[0] >= seedMin * K.POP_SEED_RARE);
+      if (rare && bd !== null && bd < far2Seed) continue;
+      if (bd !== null && bd < S2 && sameHue(f, gf[bi])) {
+        accAdd(groups[bi], c);
+        const l = accLab(groups[bi]);
+        gf[bi] = feat(l[0], l[1], l[2], wl);
+        gs[bi] = salience(groups[bi]);
+      } else {
+        groups.push(c.slice()); gf.push(f); gs.push(sal);
+      }
+    }
+  }
+  // ---- 2. refine, 3. merge centres closer than MergeDistance
+  for (let i = 0; i < 3; i++) groups = reassign(groups);
+  while (groups.length > 1) {
+    const gf = featsOf(groups), gs = groups.map(salience);
+    let best = null, bi = 0, bj = 1;
+    for (let i = 0; i < groups.length; i++) {
+      for (let j = i + 1; j < groups.length; j++) {
+        const d = d2(gf[i], gf[j]) * boost2(groups[i][0], gs[i], groups[j][0], gs[j]);
+        if (best !== null && d >= best) continue;
+        const small = Math.min(groups[i][0], groups[j][0]), big = Math.max(groups[i][0], groups[j][0]);
+        if (small < big * K.HUE_PROTECT_RATIO && !sameHue(gf[i], gf[j])) continue;
+        best = d; bi = i; bj = j;
+      }
+    }
+    if (best === null || best >= R2) break;
+    accAdd(groups[bi], groups[bj]);
+    groups.splice(bj, 1);
+  }
+  groups = reassign(groups);
+
+  // ---- 4. groups under MinShare (and beyond MAX_GROUPS) are dissolved into their neighbours
+  const minN = total * s.min_share / 100;
+  const far2 = (K.ACCENT_DISTANCE * R) ** 2;
+  while (groups.length > 1) {
+    groups.sort((x, y) => x[0] - y[0]);
+    const gf = featsOf(groups), gs = groups.map(salience);
+    let drop = null;
+    for (let i = 0; i < groups.length; i++) {
+      const a = groups[i];
+      if (groups.length > K.MAX_GROUPS) { drop = i; break; }
+      if (a[0] >= minN) continue;
+      let near = Infinity;
+      for (let j = 0; j < groups.length; j++) if (j !== i) near = Math.min(near, d2(gf[i], gf[j]));
+      let twin = false;
+      for (let j = 0; j < groups.length; j++) {
+        if (j !== i && groups[j][0] < minN && hueDiff(gf[i], gf[j]) <= K.ACCENT_HUE_TWIN
+            && (gs[j] >= K.POP_KEEP) === (gs[i] >= K.POP_KEEP)) { twin = true; break; }
+      }
+      const tooSmall = gs[i] >= K.POP_KEEP ? a[0] < total * K.POP_KEEP_MIN
+                                           : (a[0] < minN * K.ACCENT_MIN || near < far2);
+      if (tooSmall || twin) { drop = i; break; }
+    }
+    if (drop === null) break;
+    const gt = groups.map(gateOf);
+    const rm = arr => arr.filter((_, i) => i !== drop);
+    groups = assign(rm(gf), rm(gt), rm(gs));
+  }
+
+  // ---- 5. final assignment, colour by colour, with the 8-bit centres and gates (as the overlay LUT stores them)
+  const ex = groups.map(a => q8(accLab(a)));
+  const ef = ex.map(l => feat(l[0], l[1], l[2], wl));
+  const eg = groups.map(gateOf);
+  const accs = groups.map(newAcc);
+  const ug = [];
+  for (const [, n, L, A, B] of uniq) {
+    const C = Math.hypot(A, B), v = C * L;
+    const gi = nearest(feat(L, A, B, wl), v, ef, eg);
+    ug.push(gi);
+    const a = accs[gi];
+    a[0] += n; a[1] += n * L; a[2] += n * A; a[3] += n * B; a[4] += n * C; a[5] += n * C * C;
+    a[6] += n * v; a[7] += n * v * v; a[8] += n * v * v * v;
+  }
+  const order = accs.map((_, i) => i).filter(i => accs[i][0]).sort((x, y) => accs[y][0] - accs[x][0]);
+  const rank = new Map(order.map((old, nw) => [old, nw]));
+  const fg = order.map(i => accs[i]);
+  const centres = order.map(i => ex[i]);
+  const gates = order.map(i => eg[i]);
+  const vivid = fg.map(a => { const l = accLab(a), f = feat(l[0], l[1], l[2], 0); return Math.hypot(f[0], f[1]) >= 0.2; });
+  const peaks = peakColours(uniq, ug.map(g => rank.get(g)), fg.length, vivid);
+
+  const out = fg.map((a, gi) => {
+    const [L, ma, mb] = accLab(a);
+    const crep = a[4] > 0 ? a[5] / a[4] : 0;
+    let pk = peaks[gi];
+    if (pk === null || pk[0] < L - K.PEAK_MAX_DARKER) pk = [L, ma, mb];
+    const lin = oklabToLin(pk[0], pk[1], pk[2]);
+    const sf = feat(L, ma, mb, 0), sat = Math.hypot(sf[0], sf[1]);
+    const src = sat >= 0.2 ? 'hue' : (L < 0.3 ? 'dark' : (L > 0.8 ? 'light' : 'neutral'));
+    const ce = centres[gi];
+    return {
+      share: 100 * a[0] / total, n: a[0], lin, rgb8: lin.map(linToSrgb8), hex: hexcol(lin),
+      centre: oklabToLin(ce[0], ce[1], ce[2]), feat: feat(ce[0], ce[1], ce[2], wl), gate: gates[gi],
+      lab: [L, ma, mb], sal: salience(a), L, C: crep, src,
+    };
+  });
+  return { groups: out, total, excluded };
+}
+
+function count95(groups) {
+  let cum = 0, n = 0;
+  for (const g of groups) { cum += g.share; n++; if (cum >= 95) break; }
+  return n;
+}
+
+// box filter in linear light down to `width` pixels wide, 8-bit sRGB out (what the UE capture delivers)
+function downscale(data, w, h, width) {
+  const W = Math.max(1, Math.min(width, w));
+  const H = Math.max(1, Math.round(h * W / w));
+  const out = new Uint8Array(W * H * 3);
+  for (let Y = 0; Y < H; Y++) {
+    const y0 = Math.floor(Y * h / H), y1 = Math.max(y0 + 1, Math.floor((Y + 1) * h / H));
+    for (let X = 0; X < W; X++) {
+      const x0 = Math.floor(X * w / W), x1 = Math.max(x0 + 1, Math.floor((X + 1) * w / W));
+      let r = 0, g = 0, b = 0;
+      for (let sy = y0; sy < y1; sy++) {
+        let p = (sy * w + x0) * 4;
+        for (let sx = x0; sx < x1; sx++, p += 4) { r += LIN[data[p]]; g += LIN[data[p + 1]]; b += LIN[data[p + 2]]; }
+      }
+      const n = (x1 - x0) * (y1 - y0), o = (Y * W + X) * 3;
+      out[o] = linToSrgb8(r / n); out[o + 1] = linToSrgb8(g / n); out[o + 2] = linToSrgb8(b / n);
+    }
+  }
+  return { rgb: out, w: W, h: H };
+}
+
+window.CP = { analysePixels, count95, downscale, DEFAULTS, K };
+
+// =====================================================================================================
+// UI
+// =====================================================================================================
+const $ = id => document.getElementById(id);
+const view = $('view'), vctx = view.getContext('2d', { willReadFrequently: true });
+const COARSE = matchMedia('(pointer: coarse)').matches;      // phone / tablet
+const MAX_SOURCE = COARSE ? 3072 : 4096;   // long side the analysis downscales from (phones: less memory)
+const MAX_DISPLAY = COARSE ? 1400 : 1800;  // long side of the viewer / overlay
+
+const st = {
+  name: '', full: null, disp: null, res: null, gidx: null,
+  mode: 'orig', mix: 1, hl: -1, timer: 0,
+  s: Object.assign({}, DEFAULTS),
+};
+// only MergeDistance is user-facing; the rest stays at the tool's defaults
+const CONTROLS = [
+  { key: 'merge', label: 'Merge distance', min: 0.15, max: 0.35, step: 0.01, hint: 'lower: more, finer groups · higher: fewer, broader groups' },
+];
+try {
+  const saved = JSON.parse(localStorage.getItem('cp.settings') || '{}');
+  for (const c of CONTROLS) if (isFinite(saved[c.key])) st.s[c.key] = Number(saved[c.key]);
+} catch (e) { /* ignore a broken entry */ }
+
+function buildControls() {
+  const box = $('ctls');
+  box.innerHTML = '';
+  for (const c of CONTROLS) {
+    const row = document.createElement('div');
+    row.className = 'ctl';
+    row.innerHTML = `<span>${c.label}</span><input type="range" min="${c.min}" max="${c.max}" step="${c.step}"><input type="number" step="${c.step}">`;
+    const [, rng, num] = row.children;
+    const set = (v, from) => {
+      v = Number(v);
+      if (!isFinite(v)) return;
+      st.s[c.key] = v;
+      if (from !== rng) rng.value = v;
+      if (from !== num) num.value = v;
+      localStorage.setItem('cp.settings', JSON.stringify({ merge: st.s.merge }));
+      schedule(from === rng ? 140 : 0);
+    };
+    rng.addEventListener('input', () => set(rng.value, rng));
+    num.addEventListener('change', () => set(num.value, num));
+    rng.value = num.value = st.s[c.key];
+    c.set = v => { rng.value = num.value = v; };
+    box.appendChild(row);
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = c.hint;
+    box.appendChild(hint);
+  }
+}
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove('show'), 1400);
+}
+async function copyText(txt, msg) {
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+    document.execCommand('copy'); ta.remove();
+  }
+  toast(msg || 'Copied ' + txt);
+}
+
+// ---- image input
+// decoded image: an ImageBitmap where the browser has it, else an <img> (older Safari)
+async function decodeImage(blob) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(blob); } catch (e) { /* fall back to <img> */ }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { width: img.naturalWidth, height: img.naturalHeight, src: img, close() {} };
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+}
+function makeCanvas(w, h) {
+  if (window.OffscreenCanvas) return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+async function loadImage(blob, name) {
+  let bmp;
+  try { bmp = await decodeImage(blob); }
+  catch (e) { toast('Not an image the browser can read'); return; }
+  if (!bmp.width || !bmp.height) { toast('Not an image the browser can read'); return; }
+  const drawable = bmp.src || bmp;
+  const fit = (w, h, m) => { const k = Math.min(1, m / Math.max(w, h)); return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))]; };
+  const [fw, fh] = fit(bmp.width, bmp.height, MAX_SOURCE);
+  const c = makeCanvas(fw, fh), cx = c.getContext('2d');
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(drawable, 0, 0, fw, fh);
+  st.full = { data: cx.getImageData(0, 0, fw, fh).data, w: fw, h: fh, ow: bmp.width, oh: bmp.height };
+  const [dw, dh] = fit(bmp.width, bmp.height, MAX_DISPLAY);
+  view.width = dw; view.height = dh;
+  vctx.imageSmoothingQuality = 'high';
+  vctx.drawImage(drawable, 0, 0, dw, dh);
+  st.disp = vctx.getImageData(0, 0, dw, dh);
+  bmp.close && bmp.close();
+  st.name = name || 'Pasted image';
+  $('srcName').textContent = `${st.name}  ·  ${st.full.ow}×${st.full.oh}`;
+  $('empty').style.display = 'none';
+  view.style.display = 'block';
+  st.hl = -1;
+  schedule(0);
+}
+
+$('openBtn').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) loadImage(f, f.name); e.target.value = ''; };
+// ---- paste: Ctrl+V anywhere; on a phone a long press on the image area (the editable #pasteZone) -> Paste
+const zone = $('pasteZone');
+const clearZone = () => { zone.innerHTML = ''; };
+window.addEventListener('paste', e => {
+  const cd = e.clipboardData;
+  if (cd) {
+    for (const it of cd.items || []) {
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) { e.preventDefault(); clearZone(); zone.blur(); loadImage(f, 'Pasted image'); return; }
+      }
+    }
+    const f = [...(cd.files || [])].find(f => f.type.startsWith('image/'));
+    if (f) { e.preventDefault(); clearZone(); zone.blur(); loadImage(f, 'Pasted image'); return; }
+  }
+  // no file on the clipboard event: let the browser insert into #pasteZone, then read the inserted <img>
+});
+zone.addEventListener('input', async () => {
+  const img = zone.querySelector('img');
+  const text = zone.textContent.trim();
+  const src = img && img.src;
+  clearZone();
+  zone.blur();
+  if (src) {
+    try { loadImage(await (await fetch(src)).blob(), 'Pasted image'); }
+    catch (e) { toast('Could not read the pasted image'); }
+  } else if (text) {
+    toast('The clipboard holds no image');
+  }
+});
+zone.addEventListener('click', () => setHL(-1));
+// Paste button: the async clipboard API (Safari shows its own small "Paste" confirmation)
+if (navigator.clipboard && navigator.clipboard.read) {
+  $('pasteBtn').hidden = false;
+  $('pasteBtn').onclick = async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const t = item.types.find(t => t.startsWith('image/'));
+        if (t) { loadImage(await item.getType(t), 'Pasted image'); return; }
+      }
+      toast('The clipboard holds no image');
+    } catch (e) {
+      toast(COARSE ? 'Long-press the image area and choose Paste' : 'Clipboard not available – use Ctrl+V');
+    }
+  };
+}
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('drag'); });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('drag'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('drag');
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+  if (f) loadImage(f, f.name);
+});
+
+// ---- analysis
+function schedule(delay) {
+  if (!st.full) return;
+  clearTimeout(st.timer);
+  $('stats').textContent = 'Analysing…';
+  st.timer = setTimeout(runAnalysis, delay);
+}
+function runAnalysis() {
+  const s = st.s, t0 = performance.now();
+  const small = downscale(st.full.data, st.full.w, st.full.h, Math.max(32, Math.min(1024, Math.round(s.width))));
+  const r = analysePixels(small.rgb, s);
+  r.n95 = count95(r.groups);
+  r.w = small.w; r.h = small.h;
+  r.ms = performance.now() - t0;
+  st.res = r;
+  classifyDisplay();
+  showResult();
+  render();
+}
+
+// every display pixel to its group, exactly as the final assignment does it (-1: outside the cuts)
+function classifyDisplay() {
+  const d = st.disp.data, n = d.length / 4, groups = st.res.groups, s = st.s;
+  const feats = groups.map(g => g.feat), gates = groups.map(g => g.gate);
+  const gidx = new Int16Array(n), cache = new Map();
+  for (let p = 0, i = 0; p < n; p++, i += 4) {
+    const key = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+    let g = cache.get(key);
+    if (g === undefined) {
+      const [L, A, B] = linToOklab(LIN[d[i]], LIN[d[i + 1]], LIN[d[i + 2]]);
+      g = (!groups.length || L < s.lo || L > s.hi) ? -1 : nearest(feat(L, A, B, s.wl), Math.hypot(A, B) * L, feats, gates);
+      cache.set(key, g);
+    }
+    gidx[p] = g;
+  }
+  st.gidx = gidx;
+}
+
+function render() {
+  if (!st.disp) return;
+  const overlay = st.mode === 'over' && st.res, hl = st.res ? st.hl : -1;
+  if (!overlay && hl < 0) { vctx.putImageData(st.disp, 0, 0); return; }
+  const src = st.disp.data, out = vctx.createImageData(st.disp.width, st.disp.height), o = out.data;
+  const k = st.mix, cols = st.res.groups.map(g => g.rgb8), gidx = st.gidx;
+  for (let p = 0, i = 0; i < src.length; p++, i += 4) {
+    let r = src[i], g = src[i + 1], b = src[i + 2];
+    const gi = gidx[p];
+    if (overlay) {
+      if (gi < 0) { const y = (0.3 * r + 0.59 * g + 0.11 * b) * 0.35; r += (y - r) * k; g += (y - g) * k; b += (y - b) * k; }
+      else { const c = cols[gi]; r += (c[0] - r) * k; g += (c[1] - g) * k; b += (c[2] - b) * k; }
+    }
+    if (hl >= 0 && gi !== hl) { const y = (0.3 * r + 0.59 * g + 0.11 * b) * 0.2; r = g = b = y; }
+    o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255;
+  }
+  vctx.putImageData(out, 0, 0);
+}
+
+function setMode(m) {
+  st.mode = m;
+  $('mOrig').classList.toggle('on', m === 'orig');
+  $('mOver').classList.toggle('on', m === 'over');
+  render();
+}
+$('mOrig').onclick = () => setMode('orig');
+$('mOver').onclick = () => setMode('over');
+$('mix').oninput = e => { st.mix = Number(e.target.value); if (st.mode !== 'over') setMode('over'); else render(); };
+
+// highlight a group: hover with a mouse, tap (toggle) on a touch screen
+let lastPointer = 'mouse';
+window.addEventListener('pointerdown', e => { lastPointer = e.pointerType; }, true);
+function bindHL(el, i) {
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setHL(i); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') setHL(-1); });
+  el.addEventListener('click', e => {
+    if (lastPointer === 'mouse' || e.target.closest('.copy, .sw')) return;
+    setHL(st.hl === i ? -1 : i);
+  });
+}
+function setHL(i) {
+  if (st.hl === i) return;
+  st.hl = i;
+  document.querySelectorAll('.row').forEach((r, j) => r.classList.toggle('hl', j === i));
+  const pie = $('pie');
+  pie.classList.toggle('hl', i >= 0);
+  pie.querySelectorAll('path').forEach((p, j) => p.classList.toggle('hl', j === i));
+  render();
+}
+
+const COPY_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/><path d="M10.5 3.5v-.8a1.2 1.2 0 0 0-1.2-1.2H3.2A1.2 1.2 0 0 0 2 2.7v6.1A1.2 1.2 0 0 0 3.2 10h.8"/></svg>';
+const inkFor = L => L > 0.62 ? '#000' : '#fff';
+const turnXY = (cx, cy, r, t) => [cx + r * Math.sin(t * 2 * Math.PI), cy - r * Math.cos(t * 2 * Math.PI)];
+
+function showResult() {
+  const r = st.res, groups = r.groups;
+  const pie = $('pie');
+  pie.innerHTML = '';
+  pie.classList.remove('hl');
+  const NS = 'http://www.w3.org/2000/svg', cx = 115, cy = 115, R = 112;
+  let a0 = 0;
+  groups.forEach((g, i) => {
+    const a1 = a0 + g.share / 100;
+    const p = document.createElementNS(NS, 'path');
+    if (groups.length === 1) {
+      p.setAttribute('d', `M${cx - R},${cy}a${R},${R} 0 1,0 ${2 * R},0a${R},${R} 0 1,0 ${-2 * R},0`);
+    } else {
+      const [x0, y0] = turnXY(cx, cy, R, a0), [x1, y1] = turnXY(cx, cy, R, a1);
+      p.setAttribute('d', `M${cx},${cy}L${x0},${y0}A${R},${R} 0 ${a1 - a0 > 0.5 ? 1 : 0},1 ${x1},${y1}Z`);
+    }
+    p.setAttribute('fill', g.hex);
+    bindHL(p, i);
+    pie.appendChild(p);
+    if (g.share >= 4) {
+      const [tx, ty] = turnXY(cx, cy, R * 0.62, (a0 + a1) / 2);
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', tx); t.setAttribute('y', ty);
+      t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central');
+      t.setAttribute('fill', inkFor(g.L));
+      if (g.share >= 15) t.style.fontSize = '15px';
+      t.textContent = Math.round(g.share);
+      pie.appendChild(t);
+    }
+    a0 = a1;
+  });
+  $('ratio').textContent = groups.map(g => Math.round(g.share)).join(' : ');
+
+  const rows = $('rows');
+  rows.innerHTML = '';
+  if (!groups.length) rows.innerHTML = '<div class="none">No pixels to analyse (check the cuts)</div>';
+  groups.forEach((g, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<div class="sw" style="background:${g.hex}" title="Copy ${g.hex}"></div>
+      <div class="share">${g.share.toFixed(1)}%</div>
+      <div>${i < 3 ? `<div class="role">${ROLE_NAMES[i]}</div>` : ''}<div class="hex">${g.hex}</div></div>
+      <button class="copy" title="Copy ${g.hex}">${COPY_ICON}</button>`;
+    row.querySelector('.sw').onclick = row.querySelector('.copy').onclick = () => copyText(g.hex);
+    bindHL(row, i);
+    rows.appendChild(row);
+  });
+  $('summary').textContent = groups.length
+    ? `${groups.length} groups, ${r.n95} of them make up 95% of the image` : '';
+  const excl = r.excluded ? `, ${r.excluded.toLocaleString()} excluded` : '';
+  $('stats').textContent = `${r.w}×${r.h} analysed, ${r.total.toLocaleString()} px counted${excl} · ${Math.round(r.ms)} ms`;
+  for (const id of ['copyAll', 'savePng', 'saveJson']) $(id).disabled = !groups.length;
+  st.hl = -1;
+}
+
+// ---- export
+function baseName() { return (st.name || 'palette').replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_'); }
+async function download(blob, name) {
+  // phone: the share sheet (Save Image / Save to Files); elsewhere an ordinary download
+  if (COARSE && navigator.canShare) {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('copyAll').onclick = () => copyText(st.res.groups.map(g => `${g.hex}  ${g.share.toFixed(1)}%`).join('\n'), 'Palette copied');
+$('saveJson').onclick = () => {
+  const r = st.res;
+  const data = {
+    source: st.name, date: new Date().toISOString(), settings: st.s, analysed: [r.w, r.h],
+    groups: r.groups.map((g, i) => ({ hex: g.hex, share: +g.share.toFixed(2), role: ROLE_NAMES[i] || null,
+      rgb: g.rgb8, oklab: g.lab.map(v => +v.toFixed(4)) })),
+  };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), baseName() + '_palette.json');
+};
+$('savePng').onclick = () => {
+  // the same layout as the UE tool's report (1200 x 640)
+  const groups = st.res.groups, c = document.createElement('canvas');
+  c.width = 1200; c.height = 640;
+  const x = c.getContext('2d'), F = 'system-ui, "Segoe UI", Roboto, sans-serif';
+  x.fillStyle = '#171717'; x.fillRect(0, 0, 1200, 640);
+  const cx = 300, cy = 330, R = 230;
+  let a0 = 0;
+  for (const g of groups) {
+    const a1 = a0 + g.share / 100;
+    x.beginPath(); x.moveTo(cx, cy);
+    x.arc(cx, cy, R, (a0 - 0.25) * 2 * Math.PI, (a1 - 0.25) * 2 * Math.PI);
+    x.closePath(); x.fillStyle = g.hex; x.fill();
+    a0 = a1;
+  }
+  a0 = 0;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const g of groups) {
+    const a1 = a0 + g.share / 100;
+    if (g.share >= 4) {
+      const [tx, ty] = turnXY(cx, cy, R * 0.62, (a0 + a1) / 2);
+      x.font = `600 ${g.share >= 15 ? 26 : 17}px ${F}`; x.fillStyle = inkFor(g.L);
+      x.fillText(Math.round(g.share), tx, ty);
+    }
+    a0 = a1;
+  }
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#e6e6e6'; x.font = `600 38px ${F}`; x.fillText('Palette', 620, 70);
+  x.fillStyle = '#a6a6a6'; x.font = `16px ${F}`; x.fillText(groups.map(g => Math.round(g.share)).join(':'), 620, 112);
+  let y = 145;
+  groups.slice(0, 8).forEach((g, i) => {
+    x.fillStyle = g.hex; x.fillRect(620, y, 64, 46);
+    x.textBaseline = 'middle';
+    x.fillStyle = '#e6e6e6'; x.font = `20px ${F}`; x.fillText(g.share.toFixed(1) + '%', 700, y + 23);
+    if (i < 3) { x.fillStyle = '#bfbfbf'; x.font = `12px ${F}`; x.fillText(ROLE_NAMES[i], 810, y + 9); }
+    x.fillStyle = '#f2f2f2'; x.font = `600 22px ui-monospace, Consolas, monospace`; x.fillText(g.hex, 810, y + 32);
+    y += 56;
+  });
+  x.textBaseline = 'alphabetic';
+  if (groups.length > 8) { x.fillStyle = '#e6e6e6'; x.font = `14px ${F}`; x.fillText(`+${groups.length - 8} more`, 620, y + 20); }
+  x.fillStyle = '#b3b3b3'; x.font = `14px ${F}`;
+  x.fillText(`${groups.length} groups, ${st.res.n95} of them make up 95% of the image`, 620, 610);
+  c.toBlob(b => { if (b) download(b, baseName() + '_palette.png'); }, 'image/png');
+};
+
+$('reset').onclick = () => {
+  st.s = Object.assign({}, DEFAULTS);
+  localStorage.setItem('cp.settings', JSON.stringify({ merge: st.s.merge }));
+  for (const c of CONTROLS) c.set(st.s[c.key]);
+  schedule(0);
+};
+
+buildControls();
+</script>
+</body>
+</html>
